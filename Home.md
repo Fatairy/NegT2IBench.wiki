@@ -63,6 +63,17 @@ The benchmark already contains counter-prior examples: the denied color appears 
 As the reviewer expected, counter-prior cases are harder, but priors alone do not explain failures. We report this subset separately in the revision.
 
 # NnSX
+## Weaknesses
+1. The failure analysis does not adequately distinguish generator failures from propagated evaluator errors, and the headline evaluator validation is not fully held out.
+
+2. The pipeline depends on detection, counting, masks, attribute classification, and geometric or depth estimates. Errors in these components can produce any of the reported failure labels. An undetected object may be present in the image; a negated violation may result from incorrect classification or geometry. Consequently, these labels describe evaluator decisions rather than verified causes of generator failure. Section 5’s statement that dead zones are the only cause attributable to the evaluator alone is not justified. 
+
+3. This concern is material to the reported finding that 41.5% of failed statements render forbidden content. Appendix B.5 reports 46 false passes and 31 false failures on 600 images, while Table 13 reports 78.2% agreement on negated elements. Whole-image agreement does not establish the correctness of the failure taxonomy or its proportions. A stratified human audit of failure labels, with stagewise attribution of evaluator mistakes, is needed to support these diagnostic claims.
+
+4. The controls do not sufficiently separate a response to negation from default generation behavior or unresolved perception. Positive-versus-negative comparisons at matched load are useful, but a neutral prompt omitting the tested attribute or relation is necessary to measure whether the negative instruction changes behavior beyond the model’s default output distribution. For example, “a cup” establishes how frequently the model avoids red without being instructed to do so. Selecting plausible attributes does not supply this baseline. The paper acknowledges the missing control, but leaving it to future work limits the interpretation of the current scores as measures of negation-following ability.
+
+5. The relation evaluator also passes negated statements when no predicate is resolved. This is appropriate when the relation is genuinely absent, but uncertain perception does not establish absence. Table 19 reports that 55.5% of successful negated depth statements are dead-zone passes. Reporting this frequency does not establish their semantic correctness. Human validation of these cases and sensitivity analysis separating verified absence from unresolved measurements are needed before drawing strong conclusions about category-specific negation performance.
+
 ## Questions
 
 1. **Clarification and reanalysis:** Were the remaining 460 human-annotated images untouched by all evaluator selection and calibration decisions? What are the evaluator agreement and polarity-specific error rates when the 140 calibration images are excluded?
@@ -74,86 +85,38 @@ As the reviewer expected, counter-prior cases are harder, but priors alone do no
 ---
 
 ## Response
+We thank the reviewer for the detailed feedback. Each point below led to a new analysis or human audit.
 
-We thank the reviewer for the detailed and constructive feedback. We conducted additional analyses to assess held-out evaluator agreement, validate failure categories against human annotations, investigate neutral-prompt baselines, and examine the effect of unresolved depth relations.
+**W1/Q1. Validation excluding calibration images.** We agree that validation should exclude fitting data. Yes: no evaluator decision used the 460 images; parameters were fitted only on the 140 (lines 347–348, 1557–1560).
 
-### Q1. Held-Out Evaluator Validation
-
-**Calibration separation.** No thresholds or constants were fitted using the 460 held-out images. The relation constants were calibrated exclusively on the 140 calibration images (Table 17).
-
-We also correct our description of the calibration set: **107 images received unanimous human agreement, while 33 received a 2–1 majority**.
-
-**Image-level agreement.** We recomputed agreement against the three-annotator majority, excluding the calibration images:
-
-| Subset | Images | Accuracy | Cohen's κ [95% CI] |
+| Subset | n | Agreement | κ [95% CI] |
 |---|---:|---:|---:|
+| Held-out images | 460 | 86.5% | 71.0 [64.1, 78.1] |
+| Calibration images | 140 | 89.3% | 75.3 [62.7, 86.2] |
 | All images | 600 | 87.2% | 72.0 [66.1, 77.7] |
-| **Held-out** | **460** | **86.5%** | **71.0 [64.1, 78.1]** |
-| Calibration | 140 | 89.3% | 75.3 [62.7, 86.2] |
-| Human leave-one-out (held-out) | 460 | 86.6% | 68.4 |
+| Inter-annotator, held-out | 460 | 86.6% | 68.4 |
+| Held-out affirmative statements | 1,707 | 90.2% | 65.2 [60.1, 70.1] |
+| Held-out negated statements | 384 | 78.6% | 57.2 [48.8, 65.1] |
 
-The difference between held-out and calibration agreement is **−4.3 κ [−17.1, +10.6]**, which is not statistically significant.
+Held-out minus calibration is −4.3 κ [−17.1, 10.6], not statistically significant. On held-out images, the evaluator makes about 36 false passes and 26 false failures.
 
-**Polarity-specific agreement on held-out images:**
+**W1–W3/Q2. Human validation of failure labels.** We agree that any perception stage can introduce errors. We will correct the claim in lines 408–409 that only dead zones can be evaluator errors and describe the taxonomy as **evaluator-assigned failure labels**, with human confirmation reported separately.
 
-| Statement polarity | Statements | Accuracy | Cohen's κ [95% CI] |
+Using the paper's evaluator, we checked all 671 failed statements against existing human labels. We excluded 70 attribute/relation judgments made inapplicable by missing or duplicated objects, leaving 601. Rate: share of evaluator failure labels that the three-annotator majority also judges as failed.
+
+| Label | Benchmark share | Human-confirmed | Rate [95% CI] |
 |---|---:|---:|---:|
-| Affirmative | 1,707 | 90.2% | 65.2 [60.1, 70.1] |
-| Negated | 384 | 78.6% | 57.2 [48.8, 65.1] |
-
-At image level, the evaluator produces approximately **36 false passes and 26 false failures** on the held-out set.
-
-**Conclusion.** Excluding the calibration images does not materially change evaluator agreement. The held-out image-level κ of 71.0 remains comparable to the full-set κ of 72.0, with no statistically significant calibration-to-held-out difference.
-
-We also correct Table 13, which used an earlier attribute classifier: with the paper's evaluator, negated-statement agreement on all 600 images is **80.5% accuracy (κ = 61.0)**.
-
-### Q2. Human Validation of Failure Categories
-
-**Experiment.** We audited all **671 evaluator-failed statements** from the 600 human-annotated images against the three-annotator majority.
-
-We excluded 70 statements where humans identified missing or duplicated objects, making the corresponding attribute or relation judgment inapplicable. This leaves **601 valid statements**.
-
-The original images were sampled by model and category rather than failure label. We therefore report human confirmation separately for each failure category and reweight the results to the full benchmark's failure distribution.
-
-**Results:**
-
-| Evaluator failure category | Benchmark share | Human-confirmed | Confirmation rate [95% CI] |
-|---|---:|---:|---:|
-| Negated violated (forbidden content) | 41.5% | 195/260 | 75.0% [69.4, 79.9] |
-| Positive violated | 25.9% | 106/134 | 79.1% [71.5, 85.1] |
+| Forbidden content present | 41.5% | 195/260 | 75.0% [69.4, 79.9] |
+| Positive requirement violated | 25.9% | 106/134 | 79.1% [71.5, 85.1] |
 | Over-count | 15.0% | 75/115 | 65.2% [56.1, 73.3] |
 | Undetected object | 12.6% | 41/55 | 74.5% [61.7, 84.2] |
-| Dead-zone failure | 5.0% | 24/37 | 64.9% [48.8, 78.2] |
+| Positive relation unresolved | 5.0% | 24/37 | 64.9% [48.8, 78.2] |
 
-For forbidden-content violations specifically:
+Weighted by benchmark share, humans confirm 74.0% [70.5, 77.6] of labels; forbidden content remains the largest group (42.0% [39.6, 44.3] of confirmed failures vs. 41.5%, lines 404–407).
 
-- **Attributes:** 90.1% (64/71) confirmed by humans.
-- **Relations:** 69.3% (131/189) confirmed by humans.
+The 160 unconfirmed labels trace to 2D geometry (47), depth (45), counting (40), detection (14) and attribute classification (14). This locates the failing check, not its root cause (e.g., mask vs. classifier). The sample was selected by model and category, not failure type, so this is a reweighted audit of existing labels rather than a new stratified sample; small groups have wider intervals.
 
-**Key findings:**
-
-- **74.0% [70.5, 77.6]** of evaluator failure labels are human-confirmed after reweighting.
-- Among human-confirmed failures, **forbidden-content violations remain the largest category at 42.0% [39.6, 44.3]**, compared with 41.5% in the original evaluator-based analysis.
-- Of the 160 unconfirmed labels, the largest sources of disagreement are 2D relation geometry (47), depth (45), and counting (40), followed by detector misses (14) and attribute classification (14).
-
-**Conclusion.** The central finding remains unchanged after distinguishing evaluator decisions from human-confirmed failures: **rendering forbidden content is still the largest failure category**.
-
-We clarify the original statement about dead zones and report these human-confirmed rates alongside the failure analysis.
-
-**Limitation.** This is a post-stratified audit of existing annotations, not a newly collected sample stratified by failure category. The smaller categories consequently have wider confidence intervals.
-
-### Q3. Neutral-Prompt Controls and Unresolved Depth Relations
-
-#### Q3a. Do Negation Findings Persist Relative to Neutral Prompts?
-
-**Experiment.** We generated neutral prompts containing the same objects but omitting the tested attribute or relation:
-
-- **Attributes:** "a photo of a non-red pizza" → "a photo of a pizza".
-- **Relations:** "A is not behind B" → "a photo of A and B".
-
-The experiment covers **3,476 neutral attribute images** (79 unique objects) and **13,200 neutral relation images** (300 unique object-pair prompts), across all 11 models. Seeds were matched, and the same evaluator was used.
-
-**Results.** The following table reports how often the forbidden attribute or relation appears in neutral versus negated generations, pooled across models.
+**W4/Q3a. Neutral control.** We agree this baseline is needed. We generated 16,676 neutral images (same objects and seeds, tested attribute or relation omitted; all 11 models). Denied-content occurrence, same evaluator, valid object detections:
 
 | Category | Neutral | Negated | Difference [95% CI] |
 |---|---:|---:|---:|
@@ -164,50 +127,25 @@ The experiment covers **3,476 neutral attribute images** (79 unique objects) and
 | Proximity | 47.1% | 47.1% | +0.0 [−1.4, 1.6] |
 | Comparative | 55.7% | 54.7% | −0.9 [−2.8, 0.9] |
 
-**Key findings:**
+Increases are significant for 11/11, 9/11, 8/11, and 6/11 models in the first four categories; no model shows a significant decrease. Naming a forbidden value or relation thus makes it more likely, rather than models reverting to default output. For proximity and comparative, negation has no measurable effect.
 
-- **Negation increases forbidden-content generation:** The increase is significant for 11/11 models in color, 9/11 in material, 8/11 in directional, and 6/11 in depth. No model shows a significant decrease.
-- **Failures exceed default generation tendencies:** For example, color accuracy on the negated requirement drops from **83.7% for neutral prompts to 31.3% for negated prompts**.
-- **Proximity and comparative show no measurable negation effect:** Their negated accuracies are consistent with default generation, so successful cases should not necessarily be interpreted as negation-following.
+**W5/Q3b. Unresolved depth.** We agree that unresolved perception does not establish absence. We reanalyzed the rule in lines 234–237 and exposure in Table 19 (lines 1620–1628): 974/4,400 negated images pass only through unresolved depth. We also annotated 200 images with three annotators (130 unresolved and 40 resolved depth passes, 30 unresolved directional passes). Combined with the original study, humans confirm 80.1% [73, 86] of unresolved depth passes (113/141) and 96% [87, 99] of resolved ones (49/51). Load-1 depth accuracy:
 
-**Conclusion.** The neutral control demonstrates that models do not merely ignore negation and revert to their default outputs. For color, material, directional, and depth, explicitly naming a forbidden value or relation makes its appearance more likely. For proximity and comparative, the negation has no measurable effect.
-
-#### Q3b. Do Depth Findings Persist When Unresolved Cases Are Separated?
-
-**Reanalysis.** We re-scored the stored depth evaluations under two protocols:
-
-1. **Original:** Unresolved negated depth relations count as passes.
-2. **Strict:** Unresolved negated depth relations count as failures.
-
-**Results:**
-
-| Depth accuracy | Original protocol | Strict protocol |
+| Protocol | Affirmative | Negated |
 |---|---:|---:|
-| Affirmative | 41.7% | 41.7% |
-| Negated | 44.0% | 21.8% |
+| Original: unresolved negated cases pass | 41.7% | 44.0% |
+| Unresolved cases fail | 41.7% | 21.8% |
+| Unresolved negated cases excluded | 41.7% | 28.1% |
+| Unresolved weighted by human confirmation | 41.7% | 39.6% |
 
-- **974 of 4,400 negated depth images (22.1%)** pass solely because the depth relation is unresolved.
-- Under the original protocol, 5 models achieve higher negated than affirmative depth accuracy; under the strict protocol, only SD 1.5 does.
-- Excluding unresolved images gives **28.1% negated accuracy**, compared with 41.7% affirmative accuracy.
-
-**Additional human validation.** Since treating all unresolved cases as failures represents the opposite extreme, we collected **200 additional images**, each evaluated by three annotators.
-
-The sample includes 130 unresolved depth passes, 40 resolved depth passes, and 30 directional dead-zone passes. Statements are included only when humans confirm that both objects appear exactly once.
-
-Combining the new annotations with the original 600-image study:
-
-| Negated depth pass type | Human-confirmed | Confirmation rate [95% CI] |
-|---|---:|---:|
-| Unresolved (dead-zone) | 113/141 | 80.1% [73, 86] |
-| Another depth relation resolved | 49/51 | 96% [87, 99] |
-
-Thus, most unresolved depth passes are correct, but approximately **one in five is not**.
-
-Weighting unresolved passes by the observed human confirmation rate gives **39.6% negated depth accuracy**, below the **41.7% affirmative accuracy**.
-
-**Conclusion.** The apparent depth negation advantage in the original evaluation arises from unresolved measurements rather than better model performance on negation. Separating unresolved cases, or weighting them by human confirmation, restores the polarity deficit. We therefore withdraw the interpretation that depth relations are easier to negate and report both evaluation protocols and the human validation results.
+Exclusion changes the subset, and the weighted row is an estimate, not human-scored accuracy; unresolved confirmation also differs between old and new samples (21/34 vs. 92/107). We will report unresolved cases separately and withdraw the depth-advantage claim.
 
 # L5jw
+## Weaknesses:
+1. The incremental contribution and resulting scientific insights are insufficient. Existing benchmarks, including GenAI-Bench and UniGenBench++, already evaluate negation. The proposed organization by polarity and load is useful, but the main findings largely quantify established difficulties with negation and satisfying multiple constraints. Polarity-dependent model rankings and category differences are more informative, yet the analyses do not establish what drives these differences or separate responses to negation from default generation tendencies. The acknowledged possibility of accidental success further limits their interpretation. Overall, I find the contribution primarily a more structured measurement of known failures, without sufficient additional insight to justify acceptance.
+
+2. The evaluator’s practical advantage is not established against sufficiently competitive compact baselines. Its image-level agreement with humans is 87.2%, compared with 86.5% for Qwen3-VL-8B using positively phrased per-element questions; the latter is also faster under the reported protocol. The memory reduction is meaningful, but the comparison omits modern 4B-class VLMs, leaving unclear whether a compact off-the-shelf judge could provide comparable or better accuracy at a similar memory cost. Moreover, 140 of the 600 validation images were used to fit evaluator thresholds. A held-out comparison with a compact VLM is therefore important for establishing the additional value of this specialized pipeline.
+
 ## Question
 
 **Comparison with a compact VLM:** How does the proposed evaluator compare with a modern 4B-class judge, such as Qwen3-VL-4B-Instruct, using the same positively phrased per-element questions as the stronger VLM baselines? Please compare both methods on the 460 images excluded from threshold fitting, reporting image-level and negated-statement agreement with uncertainty estimates, alongside measured peak GPU memory and per-image latency under a common hardware and timing protocol, with numerical precision specified. This comparison would materially affect my assessment of whether the specialized evaluator provides a meaningful accuracy–cost advantage over a compact off-the-shelf alternative.
