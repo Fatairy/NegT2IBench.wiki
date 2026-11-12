@@ -22,7 +22,7 @@ In general, I think this work has good potential, and its value would increase s
 ## Response
 We thank the reviewer for the helpful suggestions. We added paraphrase and counter-prior tests. Line references refer to the submission.
 
-**W1/Q2. Relation scope, object negation, vocabulary.** We agree that broader relations would extend coverage; we list them as future work in the paper (App. F). Natural combinations are included: the dataset contains, e.g., yellow bananas and wooden tables and their negations, since Qwen3-30B keeps combinations that are plausible or unusual but depictable (App. A.1, L. 795–806). We chose relations that can be verified from 2D geometry and depth. Inside is often hidden unless the box is transparent, and holding and on top of need contact, which masks cannot confirm when objects overlap; on top of is also close to our above. Adding these relations would require a new evaluation approach, most likely with some 3D understanding to verify them. Object negation is covered by NegGenBench, Neg-TtoI, and LMD; we target a complementary study: negated attributes and relations while every named object stays in the image. Colors follow GenEval, and gray is already an answer-only value (Table 15, L. 1473), so gray objects are not forced into another color. Gold and many other values could be added to the same pipeline, but any benchmark must fix a finite vocabulary; we chose GenEval's for comparability.
+**W1/Q2. Relation scope, object negation, vocabulary.** We agree that broader relations would extend coverage; we list them as future work in the paper (App. F). Natural combinations are included: the dataset contains, e.g., yellow bananas and wooden tables and their negations, since Qwen3-30B keeps combinations that are plausible or unusual but depictable (App. A.1, lines 795–806). We chose relations that can be verified from 2D geometry and depth. Inside is often hidden unless the box is transparent, and holding and on top of need contact, which masks cannot confirm when objects overlap; on top of is also close to our above. Adding these relations would require a new evaluation approach, most likely with some 3D understanding to verify them. Object negation is covered by NegGenBench, Neg-TtoI, and LMD; we target a complementary study: negated attributes and relations while every named object stays in the image. Colors follow GenEval, and gray is already an answer-only value (Table 15, line 1473), so gray objects are not forced into another color. Gold and many other values could be added to the same pipeline, but any benchmark must fix a finite vocabulary; we chose GenEval's for comparability.
 
 **W2. Contribution relative to prior work.** The table compares NegT2IBench with prior benchmarks.
 
@@ -38,8 +38,7 @@ We thank the reviewer for the helpful suggestions. We added paraphrase and count
 | PosEval (Neg) | 100/600 | GenEval template + “A is not left of B” | One directional relation | ✓ | ✗ | ✗ | ✓ |
 | NegT2IBench | 3,600/4,800 | Templates “a non-red cup”, “A is not above B”; same wording at every polarity | Color, material; directional, proximity, comparative, depth | ✓ | ✓ (1–4) | ✓ (new) | ✓ |
 
-Prior benchmarks mostly negate objects, scenes or actions; only PosEval matches negated with positive prompts, for one directional relation, and none varies load under negation or has a full neutral control. NegT2IBench combines these controls for attributes and relations, keeping all objects at matched statement/object counts, with checks validated by polarity (11 models, 211,200 images). The new neutral control shows that negation attracts the forbidden content: denied color appears in 12.7% of neutral and 67.2% of negated images; for proximity and comparative, negation has no measurable effect (reply to NnSX, Q3a).
-
+Prior benchmarks mostly negate objects, scenes or actions; only PosEval matches negated with positive prompts, for one directional relation, and none varies load under negation or has a full neutral control. NegT2IBench combines these controls for attributes and relations, keeping all objects at matched statement/object counts, with checks validated by polarity (11 models, 211,200 images). The new neutral control shows that negation attracts the forbidden content: denied color appears in 12.7% of neutral and 67.2% of negated images; for proximity and comparative, negation has no measurable effect (reply to NnSX, W4/Q3a).
 
 **Q1. Paraphrases.** We agree that wording needs testing. We rewrote all 1,200 negated attribute prompts, at every load, from “non-X” to “X that is not…” (52,800 images, 11 models). The conclusions hold: negated accuracy stays below affirmative for 11/11 models (color) and 8/11 (material) in both wordings, with overall accuracy rising from 14.8 to 20.5 (color) and 24.6 to 26.9 (material). Wording changes the gap's size in both directions. Load-1 accuracy change (pp):
 
@@ -87,7 +86,7 @@ As the reviewer expected, counter-prior cases are harder, but priors alone do no
 ## Response
 We thank the reviewer for the detailed feedback. Each point below led to a new analysis or human audit.
 
-**W1/Q1. Validation excluding calibration images.** We agree that validation should exclude fitting data. Yes: no evaluator decision used the 460 images; parameters were fitted only on the 140 (lines 347–348, 1557–1560).
+**W1/Q1. Validation excluding calibration images.** We agree that validation should exclude fitting data. Yes: no evaluator decision used the 460 images; parameters were fitted only on the 140 (lines 347–348, 1557–1560). κ is on a 0–100 scale.
 
 | Subset | n | Agreement | κ [95% CI] |
 |---|---:|---:|---:|
@@ -116,7 +115,7 @@ Weighted by benchmark share, humans confirm 74.0% [70.5, 77.6] of labels; forbid
 
 The 160 unconfirmed labels trace to 2D geometry (47), depth (45), counting (40), detection (14) and attribute classification (14). This locates the failing check, not its root cause (e.g., mask vs. classifier). The sample was selected by model and category, not failure type, so this is a reweighted audit of existing labels rather than a new stratified sample; small groups have wider intervals.
 
-**W4/Q3a. Neutral control.** We agree this baseline is needed. We generated 16,676 neutral images (same objects and seeds, tested attribute or relation omitted; all 11 models). Denied-content occurrence, same evaluator, valid object detections:
+**W4/Q3a. Neutral control.** We agree this baseline is needed. We generated 16,676 neutral images (same objects and seeds, tested attribute or relation omitted; all 11 models). Denied-content occurrence, same evaluator, valid object detections; differences are paired by prompt and seed, so they can differ slightly from the gap between rates:
 
 | Category | Neutral | Negated | Difference [95% CI] |
 |---|---:|---:|---:|
@@ -154,70 +153,49 @@ Exclusion changes the subset, and the weighted row is an estimate, not human-sco
 
 ## Response
 
-We thank the reviewer for this suggestion. We conducted the requested comparison with **Qwen3-VL-4B-Instruct**, extending it to **InternVL3.5-4B** and **Qwen3-VL-2B**, using the same 460 held-out human-annotated images and evaluation protocol.
+We thank the reviewer for the clear suggestions. We added the requested compact-judge comparison and neutral controls.
 
-### 1. Experimental Setup
+**W1. Contribution and new insight.** We agree that the findings should go beyond known negation difficulty. GenAI-Bench and UniGenBench++ include negation (lines 129–130), but without matched polarity, load or neutral controls (comparison table: reply to mjAc, W2). Our design controls category, polarity, and load while retaining all named objects (lines 185–195, 777–785), with checks validated by polarity. The new control addresses accidental success, identified in lines 399–403.
 
-- **Evaluation data:** 460 images excluded from evaluator threshold fitting, compared against the three-annotator majority.
-- **VLM judges:** Qwen3-VL-4B-Instruct, InternVL3.5-4B, and Qwen3-VL-2B, using the same positively phrased per-element questions as the stronger VLM baselines.
-- **Uncertainty:** 95% confidence intervals from 2,000 image-level bootstrap resamples, paired for method comparisons.
-- **Hardware:** A single NVIDIA H200 GPU, batch size 1, with model loading excluded from per-image latency.
-- **Numerical precision:** VLM judges use BF16 (maximum 1,003,520 pixels). Our evaluator uses RF-DETR-Seg-XL, SAM 2.1-small, and Depth-Anything-V2-Small in FP32, and SigLIP 2 in FP16 (autocast), with TF32 disabled.
-- **Memory:** Peak allocated GPU memory measured using `torch.cuda.max_memory_allocated()`.
+**Neutral control.** With the same objects and seeds but the tested condition omitted (11 models), negation makes the denied content appear more often for color, material, directional and depth (e.g., color 12.7% → 67.2%); no model shows a significant decrease. For proximity and comparative there is no measurable effect, so successes there match default generation. This makes accidental success a measured baseline (full table: reply to NnSX, W4/Q3a).
 
-### 2. Held-Out Agreement and Computational Cost
+**What drives the ranking changes.** Rankings flip with polarity (Table 3): FLUX.2-dev is 1st on one positive statement but 8th on one negated statement, while Janus-Pro goes from 8th to 1st. From the neutral images, we measure each model's *priming*: how much more often the denied value appears with the negated prompt than with the neutral one ("a non-red cup" vs. "a cup"), averaged over color and material. The *gap* is negated minus affirmative accuracy on relations, which share no prompts with the priming measure.
 
-| Method | Image Acc. | Image κ [95% CI] | Negated κ [95% CI] | GPU Memory | Latency (s/img) |
-|---|---:|---:|---:|---:|---:|
-| **NegT2IBench (Ours)** | **86.5%** | **71.0 [64.1, 78.1]** | **57.2 [48.8, 65.1]** | **6.28 GiB** | 0.78 |
-| Qwen3-VL-4B | 84.1% | 65.0 [57.6, 72.1] | 51.8 [42.4, 60.6] | 8.77 GiB | **0.41** |
-| InternVL3.5-4B | 83.9% | 65.2 [57.9, 72.1] | 41.9 [32.5, 51.3] | 9.98 GiB | 0.61 |
-| Qwen3-VL-2B | 78.5% | 52.9 [44.9, 60.6] | 37.1 [29.6, 45.0] | 4.41 GiB | 0.36 |
-| Human (leave-one-out) | 86.6% | 68.4 | 59.7 | — | — |
+| Model | Rank: positive → negated | Priming (pp) | Gap, relations (pp) |
+|---|---:|---:|---:|
+| FLUX.2-klein | 2 → 11 | +50.0 | −35.8 |
+| FLUX.2-dev | 1 → 8 | +40.9 | −24.1 |
+| Qwen-Image | 3 → 9 | +60.2 | −17.8 |
+| Z-Image | 6 → 10 | +59.8 | −17.4 |
+| HunyuanImage | 5 → 4 | +38.3 | −19.1 |
+| BLIP3-o | 4 → 2 | +34.3 | −12.5 |
+| HiDream | 9 → 7 | +36.6 | +0.2 |
+| SD 3.5 | 7 → 3 | +34.7 | +3.2 |
+| Janus-Pro | 8 → 1 | +16.1 | +9.4 |
+| SD 1.5 | 10 → 6 | +9.9 | +13.9 |
+| SD 1.5 + NegationCLIP | 11 → 5 | +6.8 | +13.8 |
 
-**Paired agreement differences (ours − judge):**
+Models that drop under negation are the most primed. Across models, priming correlates with the gap (Spearman ρ = −0.83, p = 0.003) and with negated accuracy at equal affirmative accuracy (partial ρ = −0.69), while default rates barely differ (color 10–16% for all). These are correlations, not proof of a cause.
 
-| Judge | Image κ difference [95% CI] | Negated κ difference [95% CI] |
+**W2/Q. Compact judges on the 460 images excluded from threshold fitting.** We agree this comparison is needed to assess practical value. We tested Qwen3-VL-4B-Instruct, InternVL3.5-4B, and Qwen3-VL-2B using the same positively phrased per-element questions as the larger judges. Agreement uses the three-annotator majority (submission lines 255–262); 95% intervals use 2,000 image bootstrap resamples, paired for differences. Negated-statement results cover 384 statements.
+
+| Method | Image agr. | Image κ [95% CI] | Δ image κ | Neg. agr. | Negated κ [95% CI] | Δ negated κ | Peak GiB | s/image |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ours | 86.5% | 71.0 [64.1, 78.1] | — | 78.6% | 57.2 [48.8, 65.1] | — | 6.28 | 0.78 |
+| Qwen3-VL-8B | 85.4% | 68.0 [60.4, 75.0] | +3.1 [−4.2, 10.4] | 74.0% | 48.3 [38.6, 57.7] | +8.9 [−0.6, 18.4] | 16.81 | 0.49 |
+| Qwen3-VL-4B | 84.1% | 65.0 [57.6, 72.1] | +6.0 [−1.5, 13.7] | 76.0% | 51.8 [42.4, 60.6] | +5.4 [−4.5, 15.0] | 8.77 | 0.41 |
+| InternVL3.5-4B | 83.9% | 65.2 [57.9, 72.1] | +5.8 [−1.9, 13.8] | 70.6% | 41.9 [32.5, 51.3] | +15.2 [5.3, 25.4]* | 9.98 | 0.61 |
+| Qwen3-VL-2B | 78.5% | 52.9 [44.9, 60.6] | +18.1 [9.1, 26.9]* | 67.4% | 37.1 [29.6, 45.0] | +20.0 [10.5, 30.1]* | 4.41 | 0.36 |
+
+κ on a 0–100 scale; Δ = ours minus judge, paired [95% CI]; * significant. On affirmative statements, Qwen3-VL-4B is better (Δ −9.9 [−15.3, −4.4]). Cost: one H200, batch 1, loading excluded, peak memory from `torch.cuda.max_memory_allocated()`; judges in BF16 (max 1,003,520 pixels); RF-DETR-Seg-XL, SAM 2.1-small and Depth-Anything-V2-Small in FP32, SigLIP 2 in FP16 autocast, TF32 off.
+
+We agree that compact judges are competitive: Qwen3-VL-4B comes close to our evaluator and is faster per process. Our evaluator still offers lower memory than the 4B and 8B judges, a separate check per statement, and rules that do not depend on question wording. Wording matters for judges: negatively phrased questions lower the image κ of Qwen3-VL-4B by 6.2 points and of InternVL3.5-4B by 17.4.
+
+**Throughput at scale.** Both methods timed identically, including model loading, on one H200:
+
+| Parallel processes | Ours (s/image) | Qwen3-VL-4B (s/image) |
 |---|---:|---:|
-| Qwen3-VL-4B | +6.0 [−1.5, 13.7] | +5.4 [−4.5, 15.0] |
-| InternVL3.5-4B | +5.8 [−1.9, 13.8] | **+15.2 [5.3, 25.4]** |
-| Qwen3-VL-2B | **+18.1 [9.1, 26.9]** | **+20.0 [10.5, 30.1]** |
-
-**Interpretation.**
-
-- **Image-level agreement:** Qwen3-VL-4B is statistically competitive with our evaluator (65.0 vs. 71.0 κ; difference not significant).
-- **Negated statements:** Our evaluator achieves the highest agreement among the evaluated methods (57.2 κ), approaching the human leave-one-out value of 59.7. The advantage over Qwen3-VL-4B is not statistically significant, but the improvements over InternVL3.5-4B and Qwen3-VL-2B are significant.
-- **Affirmative statements:** Qwen3-VL-4B performs significantly better (75.2 vs. 65.2 κ; paired difference −9.9 [−15.3, −4.4]).
-
-### 3. Robustness and Computational Trade-offs
-
-Beyond aggregate agreement, the specialized evaluator provides several practical differences:
-
-**Question-wording sensitivity.** With negatively phrased questions, Qwen3-VL-4B loses 6.2 κ and InternVL3.5-4B loses 17.4 κ. Our evaluator is independent of question wording and significantly outperforms the negatively phrased Qwen3-VL-4B configuration by **+12.2 image κ [4.1, 20.1]**.
-
-**Determinism and interpretability.** Our evaluator produces identical verdicts across 1 and 8 processes (0/600 changed), whereas batching Qwen3-VL-4B changes 5–11 of approximately 2,800 answers. Additionally, our evaluator provides explicit per-statement failure causes, enabling the human-validated failure attribution analysis.
-
-**Memory and latency.** Qwen3-VL-4B is faster for single-process inference (0.41 vs. 0.78 s/image), but our evaluator requires less GPU memory (6.28 vs. 8.77 GiB).
-
-We additionally measured parallel throughput on one H200 GPU, including model-loading time:
-
-| Parallel processes | Ours (s/img) | Qwen3-VL-4B (s/img) |
-|---|---:|---:|
-| 1 | 0.670 | 0.438 |
 | 2 | 0.390 | 0.267 |
-| 8 | **0.156** | 0.282 |
+| 8 | 0.156 | 0.282 |
 
-At 8 processes, our evaluator achieves approximately **1.8× higher throughput**, using 50.2 GiB compared with 70.2 GiB for Qwen3-VL-4B.
-
-### 4. Conclusion
-
-The reviewer's concern is partially confirmed: **a modern 4B-class VLM is a competitive alternative for image-level evaluation**, and is faster in single-process inference.
-
-However, the specialized evaluator offers distinct advantages:
-
-1. **Higher negated-statement agreement** than the compact judges, with significant improvements over InternVL3.5-4B and Qwen3-VL-2B.
-2. **Wording-invariant and deterministic evaluation**, avoiding sensitivity to how verification questions are phrased.
-3. **Explicit failure attribution**, supporting interpretable and human-auditable benchmark analyses.
-4. **Lower GPU memory requirements and higher parallel throughput** under the tested multi-process configuration.
-
-We therefore position the evaluator not as universally more accurate or faster than compact VLMs, but as a **reproducible, interpretable, and computationally scalable alternative particularly suited to evaluating negation**. We include these comparisons in the revised paper (Tables 2 and 8 and the new appendix).
+At 8 processes, our evaluator has about 1.8× the throughput, using 50.2 vs. 70.2 GiB in total; Qwen is faster at two processes. We will report both regimes and position our evaluator as an auditable, scalable alternative.
