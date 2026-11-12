@@ -1,7 +1,13 @@
 I have rewrote the answers from the .docx that we had previously since I think they are really nice and on point.
 
 # mjAc
-## Question
+
+## Weaknesses
+1. Limited **scope of relation types**, which also limits how far the **evaluation protocol generalizes**. All four relation categories (directional, proximity, comparative, depth) are geometric, and they are often applied to object pairs with no natural connection (e.g., “the backpack is above the parking meter”). Testing such pairs is reasonable, but the benchmark should also include relations between semantically connected objects, such as interactions (“a person holding a cup”) or containment (“a cat inside a box”), as in the non-spatial category of T2I-CompBench++. **Object-level negation** (e.g., “a desk with no laptop”) is also missing. Because the evaluator verifies relations only through detection and geometry, it is unclear how it would extend to these relation types, which limits its use beyond the current benchmark.
+
+2. **Limited novelty**. Negation in text-to-image generation has already been studied (NegGenBench, NEG-TTOI, LMD), and the evaluation pipeline follows GenEval’s detector-based design. The main contribution therefore narrows to the matched-polarity setup and the extension of negation from objects to attributes and relations.
+
+## Questions
 
 In general, I think this work has good potential, and its value would increase substantially with a higher quality and more natural prompt set. My suggestions:
 
@@ -14,71 +20,47 @@ In general, I think this work has good potential, and its value would increase s
 ---
 
 ## Response
+We thank the reviewer for the helpful suggestions. We added paraphrase and counter-prior tests. Line references refer to the submission.
 
-We thank the reviewer for the constructive suggestions. We conducted additional experiments addressing Q1 and Q3, and clarify our design choices regarding relation and attribute coverage in Q2.
+**W1/Q2. Relation scope, object negation, vocabulary.** We agree that broader relations would extend coverage; we list them as future work in the paper (App. F). Natural combinations are included: the dataset contains, e.g., yellow bananas and wooden tables and their negations, since Qwen3-30B keeps combinations that are plausible or unusual but depictable (App. A.1, L. 795–806). We chose relations that can be verified from 2D geometry and depth. Inside is often hidden unless the box is transparent, and holding and on top of need contact, which masks cannot confirm when objects overlap; on top of is also close to our above. Adding these relations would require a new evaluation approach, most likely with some 3D understanding to verify them. Object negation is covered by NegGenBench, Neg-TtoI, and LMD; we target a complementary study: negated attributes and relations while every named object stays in the image. Colors follow GenEval, and gray is already an answer-only value (Table 15, L. 1473), so gray objects are not forced into another color. Gold and many other values could be added to the same pipeline, but any benchmark must fix a finite vocabulary; we chose GenEval's for comparability.
 
-### Q1. Robustness to Prompt Paraphrasing
+**W2. Contribution relative to prior work.** The table compares NegT2IBench with prior benchmarks.
 
-**Experiment.** We regenerated every negated attribute prompt using a relative-clause formulation (e.g., *“a pizza that is not red”* instead of *“a non-red pizza”*), producing **52,800 new images** across all 11 models, covering color and material in all six negated settings per category. Objects, values, and seeds were preserved, and the same evaluator was used.
+| Benchmark | Neg. / total | Prompt type (how negation is written) | Negated target | Polarity matched | Load varied | Neutral control | All objects kept |
+|---|---|---|---|:-:|:-:|:-:|:-:|
+| NegGenBench | 200 pairs | Positive prompt + separate negative prompt as extra input (“bike” / “wheels”) | Object parts | ✗ | ✗ | Partial: run without the negative prompt | ✓ |
+| Neg-TtoI | 2,000/2,000 | COCO captions rewritten with “without”, “no” | Object, scene | ✗ | ✗ | ✗ | ✓ |
+| LMD | 10 | Template “a scene without [object]” | Object | ✗ | ✗ | ✗ | ✗ |
+| NegationCLIP | 107/107 | Short prompts with “not” | Object, action, attribute | ✗ | ✗ | ✗ | ✓ |
+| GenAI-Bench | 347/1,600 | Free-form prompts; negation is one skill tag among several | Object, attribute, action | ✗ | ✗ | ✗ | ✗ |
+| UniGenBench++ | 65/600 | Free-form prompts; negation is one test point among several | Object/part, action | ✗ | ✗ | ✗ | ✗ |
+| TIIF-Bench | 235/5,000 | Free-form instructions | Object, action (color identifies the object) | ✗ | ✗ | ✗ | ✗ |
+| PosEval (Neg) | 100/600 | GenEval template + “A is not left of B” | One directional relation | ✓ | ✗ | ✗ | ✓ |
+| NegT2IBench | 3,600/4,800 | Templates “a non-red cup”, “A is not above B”; same wording at every polarity | Color, material; directional, proximity, comparative, depth | ✓ | ✓ (1–4) | ✓ (new) | ✓ |
 
-**Results:**
+Prior benchmarks mostly negate objects, scenes or actions; only PosEval matches negated with positive prompts, for one directional relation, and none varies load under negation or has a full neutral control. NegT2IBench combines these controls for attributes and relations, keeping all objects at matched statement/object counts, with checks validated by polarity (11 models, 211,200 images). The new neutral control shows that negation attracts the forbidden content: denied color appears in 12.7% of neutral and 67.2% of negated images; for proximity and comparative, negation has no measurable effect (reply to NnSX, Q3a).
 
-| Metric | Original | Paraphrased |
+
+**Q1. Paraphrases.** We agree that wording needs testing. We rewrote all 1,200 negated attribute prompts, at every load, from “non-X” to “X that is not…” (52,800 images, 11 models). The conclusions hold: negated accuracy stays below affirmative for 11/11 models (color) and 8/11 (material) in both wordings, with overall accuracy rising from 14.8 to 20.5 (color) and 24.6 to 26.9 (material). Wording changes the gap's size in both directions. Load-1 accuracy change (pp):
+
+| Model | Color | Material |
 |---|---:|---:|
-| Negated color accuracy (average) | 14.8% | 20.5% |
-| Negated material accuracy (average) | 24.6% | 26.9% |
-| Models with color polarity deficit | 11/11 | 11/11 |
-| Models with material polarity deficit | 8/11 | 8/11 |
+| FLUX.2-dev | +16.8 | +13.7 |
+| FLUX.2-klein | +11.8 | +6.2 |
+| HiDream | +1.2 | −10.0 |
+| SD 3.5 | +3.0 | −9.1 |
+| Other 7 models | −4.0 to +5.5 | −6.7 to +8.7 |
 
-- **Color:** Negated accuracy remains below affirmative accuracy for all 11 models under both phrasings.
-- **Material:** The deficit persists for 8 of 11 models under both phrasings, although the affected models are not identical.
-- **Wording sensitivity:** FLUX.2-dev's Load-1 color accuracy improves from 15.0% to 31.8%.
+**Q3. Counter-prior subset: denied value occurrence (%).** We agree that counter-prior cases are useful. From the new neutral images, we measured each value's prior (how often it appears unprompted) and grouped Load-1 negations by it.
 
-**Conclusion.** The polarity deficit persists across both formulations, confirming that it is not an artifact of the *“non-X”* template. However, wording affects the magnitude of the deficit. We have not tested additional paraphrases such as *“in any color except red”*. Since the paraphrased images were generated after the original benchmark, we compare aggregate rates rather than individual images.
-
-### Q2. Broader Relation and Attribute Coverage
-
-**Relations.** As discussed in our response to Weakness 1, we restrict the benchmark to predicates whose presence and absence can be reliably verified from images. For negated statements, an unobservable relation risks being incorrectly accepted as absent.
-
-- **Inside:** Often unobservable because the contained object may be hidden.
-- **Holding:** Requires physical-contact verification that object masks cannot reliably establish under occlusion.
-- **On top of:** Similarly requires contact verification and substantially overlaps with the existing *above* relation.
-
-Adding these predicates without reliable verification would introduce evaluator uncertainty.
-
-**Color vocabulary:**
-
-- **Gray** is already an answer-only color in the evaluator: the classifier can return it even though no prompt explicitly requests it. Thus, gray objects are not forced into the *brown* or *black* categories.
-- **Gold** introduces ambiguity between color and material (e.g., gold, yellow, and brass), precisely where the attribute classifier is least reliable.
-- **Vocabulary selection:** We follow GenEval's vocabulary for comparability. Models already struggle with the existing colors, achieving only **31.3% negated color accuracy at Load 1**. Introducing finer shades would increase evaluator ambiguity rather than provide additional insights.
-
-### Q3. Counter-Prior Negation
-
-**Experiment.** Using the newly generated neutral images, we measured how frequently each object's attribute appears without being mentioned (its prior), and compared this with how often the same value appears when explicitly negated.
-
-**Results.** Counter-prior negations are harder, as the reviewer suggested.
-
-| Attribute | Prior below 5% | Prior at least 50% |
+| Neutral prior | Color | Material |
 |---|---:|---:|
-| Color: denied value appears | 63.7% | 79.6% |
-| Material: denied value appears | 22.2% | 85.6% |
+| Below 5% | 63.7 | 22.2 |
+| At least 50% | 79.6 | 85.6 |
 
-The benchmark already contains representative counter-prior examples:
-
-| Negated prompt | Denied color appears |
-|---|---:|
-| Non-yellow banana | 91.0% |
-| Non-orange carrot | 98.7% |
-| Non-red apple | 90.3% |
-| Non-brown bear | 100.0% |
-
-**Key findings:**
-
-- **Stronger priors increase negation failures:** Denied color occurrence rises from 63.7% to 79.6%, and material occurrence from 22.2% to 85.6%, between the lowest and highest prior groups.
-- **Negation amplifies the prior:** Even when a color has a mean neutral prior of only 1.4%, explicitly negating it increases its occurrence to 63.7%.
-- **Low priors do not make negation easy:** For the 30 Load-1 color prompts with a measured prior of 0%, the forbidden color still appears in 58.9% of generated images.
-
-**Conclusion.** Counter-prior negations are indeed more challenging, but real-world priors alone do not explain the failures. Even attributes rarely generated by default appear frequently when explicitly denied. The benchmark already contains counter-prior examples, and we report this subset separately in the revision.
+Stronger priors increase failures, and negation amplifies the prior (a color drawn in under 5% of neutral images appears in 63.7% once denied).
+The benchmark already contains counter-prior examples: the denied color appears in 91.0% of images for “non-yellow banana”, 98.7% for “non-orange carrot”, 90.3% for “non-red apple” and 100% for “non-brown bear”.
+As the reviewer expected, counter-prior cases are harder, but priors alone do not explain failures. We report this subset separately in the revision.
 
 # NnSX
 ## Questions
